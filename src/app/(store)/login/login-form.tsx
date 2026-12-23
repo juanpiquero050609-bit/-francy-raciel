@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { loginAction } from "@/app/actions/auth";
@@ -12,37 +12,66 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  // Bandera para prevenir race condition y React Error #441
-  const [isMounted, setIsMounted] = useState(true);
+
+  // AbortController para cancelar la petición si el componente se desmonta
+  const abortControllerRef = { current: null };
+
+  useEffect(() => {
+    abortControllerRef.current = new AbortController();
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setIsPending(true);
-    setIsMounted(true);
+
+    // Reset abort controller para esta nueva submitt
+    abortControllerRef.current = new AbortController();
+
     const formData = new FormData(e.currentTarget);
     formData.set("callbackUrl", callbackUrl);
-    
-    const result = await loginAction(formData);
-    
-    // SOLO actualizar estado si el componente aún está montado
-    if (isMounted) {
-      setIsPending(false);
-    }
-    
-    if (!result.ok) {
-      if (isMounted) {
-        setError(result.error);
+
+    try {
+      const result = await loginAction(formData, {
+        signal: abortControllerRef.current.signal,
+      });
+
+      // Si el aborte ocurrió (componente desmontado), no actualizar estado
+      if (abortControllerRef.current.signal.aborted) {
+        setIsPending(false);
+        return;
       }
-      return;
-    }
-    
-    // Solo navegar si aún estamos montados
-    if (isMounted) {
+
+      if (!result.ok) {
+        setError(result.error);
+        setIsPending(false);
+        return;
+      }
+
+      // Login exitoso - redirigir
       router.push(result.redirectTo ?? "/");
       router.refresh();
+    } catch (err) {
+      // Manejar error abortado (componente desmontado)
+      if (err instanceof DOMException && err.name === "AbortError") {
+        // Componente desmontado, ignorar silenciosamente
+        return;
+      }
+      console.error("Login error:", err);
+      setError("Error al iniciar sesión. Por favor, inténtalo de nuevo.");
+      setIsPending(false);
     }
   }
+
+  // Limpiar aborte al desmontar componente
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   return (
     <div className="flex min-h-[calc(100vh-12rem)] items-center justify-center bg-brand-surface px-4 py-12">
