@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
-    "build": "prisma generate && next build",
-    "start": "next start",
+    "db:seed": "tsx prisma/seed.ts",
+  "build": "prisma generate && next build && npm run db:seed",
+  "dev": "next dev"
     "lint": "eslint",
     "db:generate": "prisma generate",
     "db:push": "prisma db push",
