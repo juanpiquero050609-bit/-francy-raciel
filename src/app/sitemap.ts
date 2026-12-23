@@ -21,16 +21,22 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority,
   }));
 
-  const [products, categories] = await Promise.all([
-    db.product.findMany({
-      where: { isPublished: true },
-      select: { slug: true, updatedAt: true },
-    }),
-    db.category.findMany({
-      where: { isActive: true },
-      select: { slug: true },
-    }),
-  ]);
+  let products: { slug: string; updatedAt: Date }[] = [];
+  let categories: { slug: string }[] = [];
+  try {
+    [products, categories] = await Promise.all([
+      db.product.findMany({
+        where: { isPublished: true },
+        select: { slug: true, updatedAt: true },
+      }),
+      db.category.findMany({
+        where: { isActive: true },
+        select: { slug: true },
+      }),
+    ]);
+  } catch {
+    // DB unavailable at build time; sitemap falls back to static routes
+  }
 
   const productRoutes = products.map((p) => ({
     url: `${baseUrl}/products/${p.slug}`,
