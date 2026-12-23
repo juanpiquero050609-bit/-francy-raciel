@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Eye, EyeOff } from "lucide-react";
 import { loginAction } from "@/app/actions/auth";
@@ -12,37 +12,48 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-  // Bandera para prevenir race condition y React Error #441
+
+  // Flag to track if component is mounted to prevent race conditions
   const [isMounted, setIsMounted] = useState(true);
+
+  useEffect(() => {
+    return () => setIsMounted(false);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setIsPending(true);
     setIsMounted(true);
+
     const formData = new FormData(e.currentTarget);
     formData.set("callbackUrl", callbackUrl);
-    
+
     const result = await loginAction(formData);
-    
-    // SOLO actualizar estado si el componente aún está montado
+
+    // Only update state if component is still mounted
     if (isMounted) {
       setIsPending(false);
     }
-    
+
     if (!result.ok) {
       if (isMounted) {
         setError(result.error);
       }
       return;
     }
-    
-    // Solo navegar si aún estamos montados
+
+    // Only navigate if component is still mounted
     if (isMounted) {
       router.push(result.redirectTo ?? "/");
       router.refresh();
     }
   }
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => setIsMounted(false);
+  }, []);
 
   return (
     <div className="flex min-h-[calc(100vh-12rem)] items-center justify-center bg-brand-surface px-4 py-12">
