@@ -13,7 +13,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [isPending, setIsPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  // Flag to track if component is mounted to prevent race conditions
+  // Flag to prevent React Error #441 (state after unmount)
   const [isMounted, setIsMounted] = useState(true);
 
   useEffect(() => {
@@ -29,28 +29,39 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
     const formData = new FormData(e.currentTarget);
     formData.set("callbackUrl", callbackUrl);
 
-    const result = await loginAction(formData);
+    try {
+      const result = await loginAction(formData);
 
-    // Only update state if component is still mounted
-    if (isMounted) {
-      setIsPending(false);
-    }
-
-    if (!result.ok) {
-      if (isMounted) {
-        setError(result.error);
+      // Si el componente ya no está montado, no actualizar estado
+      if (!isMounted) {
+        setIsPending(false);
+        return;
       }
-      return;
-    }
 
-    // Only navigate if component is still mounted
-    if (isMounted) {
-      router.push(result.redirectTo ?? "/");
-      router.refresh();
+      if (!result.ok) {
+        if (isMounted) {
+          setError(result.error);
+        }
+        setIsPending(false);
+        return;
+      }
+
+      // Only navigate if still mounted
+      if (isMounted) {
+        router.push(result.redirectTo ?? "/");
+        router.refresh();
+      }
+    } catch (err) {
+      // Error inesperado - solo actualizar si aún estamos montados
+      if (isMounted) {
+        setError("Error inesperado en el sistema. Por favor, inténtalo de nuevo.");
+        setIsPending(false);
+      }
+      console.error("Login form error:", err);
     }
   }
 
-  // Cleanup on unmount
+  // Cleanup on unmount - asegurar que flag se ponga en false
   useEffect(() => {
     return () => setIsMounted(false);
   }, []);
