@@ -12,26 +12,41 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Bandera para prevenir race condition y React Error #441
+  const [isMounted, setIsMounted] = useState(true);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
     setIsPending(true);
+    setIsMounted(true);
     const formData = new FormData(e.currentTarget);
     formData.set("callbackUrl", callbackUrl);
+    
     const result = await loginAction(formData);
-    setIsPending(false);
+    
+    // SOLO actualizar estado si el componente aún está montado
+    if (isMounted) {
+      setIsPending(false);
+    }
+    
     if (!result.ok) {
-      setError(result.error);
+      if (isMounted) {
+        setError(result.error);
+      }
       return;
     }
-    router.push(result.redirectTo ?? "/");
-    router.refresh();
+    
+    // Solo navegar si aún estamos montados
+    if (isMounted) {
+      router.push(result.redirectTo ?? "/");
+      router.refresh();
+    }
   }
 
   return (
     <div className="flex min-h-[calc(100vh-12rem)] items-center justify-center bg-brand-surface px-4 py-12">
-      <div className="w-full max-w-md rounded-2xl border border-brand-surface-alt bg-white p-8 shadow-xl">
+      <div className="w-full max-w-md rounded-2xl border brand-surface-alt bg-white p-8 shadow-xl">
         <div className="mb-8 text-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand-mark.svg" alt="FRANCY & RACIEL" className="mx-auto h-14 w-14" />
@@ -55,7 +70,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
               placeholder="correo@ejemplo.com"
               required
               autoComplete="email"
-              className="w-full rounded-xl border border-brand-surface-alt px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-brand-primary/30"
+              className="w-full rounded-xl border brand-surface-alt px-3 py-3 text-sm outline-none focus:ring-2 focus:ring-brand-primary/30"
             />
           </div>
           <div>
@@ -73,7 +88,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
                 placeholder="••••••••"
                 required
                 autoComplete="current-password"
-                className="w-full rounded-xl border border-brand-surface-alt px-3 py-3 pr-11 text-sm outline-none focus:ring-2 focus:ring-brand-primary/30"
+                className="w-full rounded-xl border brand-surface-alt px-3 py-3 pr-11 text-sm outline-none focus:ring-2 focus:ring-brand-primary/30"
               />
               <button
                 type="button"
@@ -102,7 +117,7 @@ export function LoginForm({ callbackUrl }: { callbackUrl: string }) {
           <button
             type="button"
             onClick={() => googleLogin()}
-            className="w-full rounded-xl border border-brand-primary bg-brand-primary/10 py-3 font-medium text-brand-primary hover:bg-brand-primary/20 transition-colors"
+            className="w-full rounded-xl border brand-primary bg-brand-primary/10 py-3 font-medium text-brand-primary hover:bg-brand-primary/20 transition-colors"
           >
             <svg className="h-4 w-4 mr-2" viewBox="0 0 24 24">
               <path fill="currentColor" d="M22.31 15.06a1.97.97 0 0 0 .16-.82c0-.3.05-.61.14-.92.36.78-.08 1.83-.89 1.38a8.47 8.47 0 0 0-2.31-.61 7.96 7.96 0 0 0-1.87-1.29 7.91 7.91 0 0 0-1.28-1.85A1.96 1.96 0 0 0 7.21 6.53a1.99.99 0 0 0-.05-.35.97.97 0 0 0-.71.12C4.19 7.99.17 9.58.1 11.04c0 .4.1.69.38.92.36.78.96.9 1.93.53a6.6 6.6 0 0 0 1.16.45 6.68 6.68 0 0 0 .67-.97.97.97 0 0 0-.16-1.87c0-.3-.05-.61-.14-.92-.23-.69-.93-1.36-1.66-2.04a5.96 5.96 0 0 0-.44-.71 5.91 5.91 0 0 0-.73-.37 5.99 5.99 0 0 0-.29-.65 1.96 1.96 0 0 0-.09-.52 1.99 1.99 0 0 0-.05-.35 1.97 1.97 0 0 0-.13-.14A5.93 5.93 0 0 0 1.31 3.05a1.98 1.98 0 0 0-.03-.32.99.99 0 0 0-.01-.31c0-.66.27-1.29.76-1.78a11.83 11.83 0 0 1 1.18-.16 11.92 11.92 0 0 1 1.83.18 11.96 11.96 0 0 1 1.48 1.32 11.85 11.85 0 0 1 1.1 2.17 11.89 11.89 0 0 1 .37 1.25z"/>
